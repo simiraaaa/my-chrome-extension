@@ -1,5 +1,5 @@
-@import "meltline/src/variables.less";
-@import "meltline/src/method.less";
+@import 'meltline/src/variables.less';
+@import 'meltline/src/method.less';
 
 .define-color(@key, @value) {
   .text-@{key} {
@@ -79,19 +79,23 @@
   }
 }
 
-input, textarea, button {
+input,
+textarea,
+button {
   outline: none;
 }
 
-
 :root {
-  --main-text-color: #10242D;
+  --main-text-color: #10242d;
   --main-bg-color: white;
   --font-weight-bold: 700;
 }
 
 body {
-  font-family: Avenir, "Open Sans", "Helvetica Neue", Helvetica, Arial, Verdana, Roboto, "ヒラギノ角ゴ Pro W3", "Hiragino Kaku Gothic Pro", "游ゴシック", "Yu Gothic", "游ゴシック体", "YuGothic", "Meiryo UI", "メイリオ", Meiryo, "ＭＳ Ｐゴシック", "MS PGothic", sans-serif;
+  font-family:
+    Avenir, 'Open Sans', 'Helvetica Neue', Helvetica, Arial, Verdana, Roboto, 'ヒラギノ角ゴ Pro W3',
+    'Hiragino Kaku Gothic Pro', '游ゴシック', 'Yu Gothic', '游ゴシック体', 'YuGothic', 'Meiryo UI',
+    'メイリオ', Meiryo, 'ＭＳ Ｐゴシック', 'MS PGothic', sans-serif;
   -webkit-font-smoothing: antialiased;
   font-smoothing: antialiased;
   font-size: 14px;
@@ -103,7 +107,12 @@ body {
   height: 600px;
 }
 
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   font-weight: var(--font-weight-bold);
 }
 
