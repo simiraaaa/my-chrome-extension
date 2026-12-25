@@ -87,12 +87,23 @@ function m(t, n) {
 		}(e, a));
 	});
 }
-chrome.windows.onFocusChanged.addListener((e) => {
+async function h() {
+	let t = await e.getCurrent();
+	t && await m(t.windowId, t.id);
+}
+chrome.runtime.onStartup.addListener(h), chrome.runtime.onInstalled.addListener(h), chrome.windows.onFocusChanged.addListener((e) => {
 	e !== chrome.windows.WINDOW_ID_NONE && m(e);
 }), chrome.tabs.onActivated.addListener(({ tabId: e, windowId: t }) => {
 	d.delete(e) || m(t, e);
 }), chrome.tabs.onRemoved.addListener((e) => {
 	l(() => u((t) => a(t, e)));
+}), chrome.tabs.onReplaced.addListener((e, t) => {
+	l(() => u((n) => function(e, t, n) {
+		return {
+			...e,
+			tabIds: e.tabIds.map((e) => e === t ? n : e)
+		};
+	}(n, t, e)));
 }), chrome.commands.onCommand.addListener((e) => {
 	switch (e) {
 		case "backTab": return f(1);
