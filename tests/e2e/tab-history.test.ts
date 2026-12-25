@@ -15,20 +15,20 @@ const press = (worker: Worker, command: 'backTab' | 'forwardTab') =>
     onCommand.dispatch(command);
   }, command);
 
-const historyLength = (worker: Worker) =>
+const history = (worker: Worker) =>
   worker.evaluate(async () => {
     const { util_tabHistory } = await chrome.storage.session.get<{
       util_tabHistory?: { tabIds: number[] };
     }>('util_tabHistory');
-    return util_tabHistory?.tabIds.length ?? 0;
+    return util_tabHistory?.tabIds ?? [];
   });
 
 async function openTabs(worker: Worker, urls: string[]) {
   const ids: number[] = [];
   for (const url of urls) {
-    const length = await historyLength(worker);
-    ids.push(await worker.evaluate(async (url) => (await chrome.tabs.create({ url })).id!, url));
-    await expect.poll(() => historyLength(worker)).toBe(length + 1);
+    const id = await worker.evaluate(async (url) => (await chrome.tabs.create({ url })).id!, url);
+    await expect.poll(async () => (await history(worker)).at(-1)).toBe(id);
+    ids.push(id);
   }
   await expect.poll(() => activeUrl(worker)).toBe(urls.at(-1));
   return ids;
@@ -50,9 +50,31 @@ test('前のタブへ戻り、元のタブへ進める', async ({ worker }) => {
   await expectActive(worker, 'https://c.test/');
 });
 
+test('拡張機能を読み込んだときに見ていたタブへ戻れる', async ({ worker }) => {
+  await expect.poll(async () => (await history(worker)).length).toBe(1);
+  await openTabs(worker, ['https://a.test/']);
+
+  await press(worker, 'backTab');
+  await expectActive(worker, 'about:blank');
+});
+
+test('メモリ節約のために破棄されたタブへ戻り、元のタブへ進める', async ({ worker }) => {
+  const [a] = await openTabs(worker, ['https://a.test/', 'https://b.test/']);
+  const discarded = await worker.evaluate((id) => chrome.tabs.discard(id), a);
+  expect(discarded!.id).not.toBe(a);
+
+  await press(worker, 'backTab');
+  await expectActive(worker, 'https://a.test/');
+  await press(worker, 'forwardTab');
+  await expectActive(worker, 'https://b.test/');
+});
+
 test('閉じたタブしか残っていないときに戻っても、その後の履歴が壊れない', async ({ worker }) => {
+  const [initial] = await worker.evaluate(async () =>
+    (await chrome.tabs.query({})).map((tab) => tab.id!)
+  );
   const [a] = await openTabs(worker, ['https://a.test/', 'https://b.test/', 'https://c.test/']);
-  await worker.evaluate((id) => chrome.tabs.remove(id), a);
+  await worker.evaluate((ids) => chrome.tabs.remove(ids), [initial, a]);
 
   await press(worker, 'backTab');
   await expectActive(worker, 'https://b.test/');
@@ -63,11 +85,11 @@ test('閉じたタブしか残っていないときに戻っても、その後�
 
 test('見ていないウィンドウでアクティブになったタブは履歴に入れない', async ({ worker }) => {
   await openTabs(worker, ['https://a.test/', 'https://b.test/']);
-  await worker.evaluate(async () => {
+  const hidden = await worker.evaluate(async () => {
     const window = await chrome.windows.create({ url: 'https://other.test/', focused: false });
-    await chrome.tabs.create({ windowId: window!.id, url: 'https://hidden.test/' });
+    return (await chrome.tabs.create({ windowId: window!.id, url: 'https://hidden.test/' })).id!;
   });
   await press(worker, 'backTab');
   await expectActive(worker, 'https://a.test/');
-  expect(await historyLength(worker)).toBe(2);
+  expect(await history(worker)).not.toContain(hidden);
 });

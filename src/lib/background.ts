@@ -2,6 +2,7 @@ import {
   findTab,
   pushTab,
   removeTab,
+  replaceTab,
   tabHistoryStorage,
   type TabHistoryState
 } from './script/tab-history.ts';
@@ -68,6 +69,15 @@ function recordTab(windowId: number, tabId?: number): Promise<void> {
   });
 }
 
+/** 履歴が空の状態から始まるときに、最初に戻る先として今のタブを記録する */
+async function recordCurrentTab(): Promise<void> {
+  const current = await tabUtil.getCurrent();
+  if (current) await recordTab(current.windowId, current.id);
+}
+
+chrome.runtime.onStartup.addListener(recordCurrentTab);
+chrome.runtime.onInstalled.addListener(recordCurrentTab);
+
 chrome.windows.onFocusChanged.addListener((windowId) => {
   if (windowId !== chrome.windows.WINDOW_ID_NONE) recordTab(windowId);
 });
@@ -78,6 +88,11 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   enqueue(() => updateHistory((state) => removeTab(state, tabId)));
+});
+
+// メモリ節約のために破棄されたタブは、同じタブのまま ID が変わる
+chrome.tabs.onReplaced.addListener((newId, oldId) => {
+  enqueue(() => updateHistory((state) => replaceTab(state, oldId, newId)));
 });
 
 chrome.commands.onCommand.addListener((command) => {

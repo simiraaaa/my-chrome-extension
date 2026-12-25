@@ -19,6 +19,9 @@ class FakeBrowser {
   onRemoved = new FakeEvent();
   onFocusChanged = new FakeEvent();
   onCommand = new FakeEvent();
+  onReplaced = new FakeEvent();
+  onStartup = new FakeEvent();
+  onInstalled = new FakeEvent();
   #stored: Record<string, unknown> = {};
 
   get activeTabId() {
@@ -49,6 +52,12 @@ class FakeBrowser {
     this.onRemoved.emit(id, { isWindowClosing: false });
   }
 
+  /** メモリ節約による破棄。同じタブのまま ID だけが変わる */
+  discard(id: number, newId: number) {
+    this.tabs.find((tab) => tab.id === id)!.id = newId;
+    this.onReplaced.emit(newId, id);
+  }
+
   api() {
     const area = {
       get: async (key: string, callback?: (stored: unknown) => void) => {
@@ -62,6 +71,7 @@ class FakeBrowser {
     return {
       storage: { session: area, local: area },
       commands: { onCommand: this.onCommand },
+      runtime: { onStartup: this.onStartup, onInstalled: this.onInstalled },
       windows: {
         WINDOW_ID_NONE: -1,
         WINDOW_ID_CURRENT: -2,
@@ -72,6 +82,7 @@ class FakeBrowser {
       tabs: {
         onActivated: this.onActivated,
         onRemoved: this.onRemoved,
+        onReplaced: this.onReplaced,
         get: async (id: number) => {
           const tab = this.tabs.find((tab) => tab.id === id);
           if (!tab) throw new Error(`No tab with id: ${id}.`);
@@ -209,4 +220,25 @@ it('閉じたタブを履歴から消す', async () => {
   const stored = chrome.storage.session.get('util_tabHistory');
   await settle();
   expect(await stored).toEqual({ util_tabHistory: { tabIds: [1, 3], offset: 0 } });
+});
+
+it.each(['onStartup', 'onInstalled'] as const)(
+  '%s のときに見ていたタブへ戻れる',
+  async (eventName) => {
+    browser.focusedWindowId = 10;
+    browser.tabs = [{ id: 1, windowId: 10, active: true }];
+    browser[eventName].emit();
+    await settle();
+    await view(2, 10);
+    expect(await press('backTab')).toBe(1);
+  }
+);
+
+it('破棄されて ID が変わったタブへ戻り、元のタブへ進める', async () => {
+  for (const id of [1, 2, 3]) await view(id, 10);
+  browser.discard(2, 20);
+  await settle();
+  expect(await press('backTab')).toBe(20);
+  expect(await press('backTab')).toBe(1);
+  expect(await press('forwardTab', 'forwardTab')).toBe(3);
 });

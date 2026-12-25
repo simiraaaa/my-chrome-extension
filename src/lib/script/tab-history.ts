@@ -31,6 +31,10 @@ export function removeTab(state: TabHistoryState, tabId: number): TabHistoryStat
   return { tabIds, offset: Math.max(0, tabIds.length - 1 - nextPosition) };
 }
 
+export function replaceTab(state: TabHistoryState, oldId: number, newId: number): TabHistoryState {
+  return { ...state, tabIds: state.tabIds.map((id) => (id === oldId ? newId : id)) };
+}
+
 /** 現在地から戻る (1) か進む (-1) 向きに、条件に合う最初のタブを探す */
 export async function findTab<T>(
   { tabIds, offset }: TabHistoryState,
