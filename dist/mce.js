@@ -2873,12 +2873,19 @@ function f_(e, t) {
 	return i.sort((e, t) => d_(e.urlIndex, t.urlIndex) || d_(e.titleIndex, t.titleIndex) || e.title.length - t.title.length), a.sort((e, t) => t.count - e.count || e.title.length - t.title.length), [i.map(({ item: e }) => e), a.map(({ item: e }) => e)];
 }
 function p_(e, t) {
-	return t === "readingList" && e.hasBeenRead ? c_ : e.isBookmarklet ? "ブックマークレット" : (e.url.match(/^(?:view-source:|blob:)?[^:/?#]+:\/\/([^/?#]*)/)?.[1])?.replace(/^www\./, "").replace(/:\d+$/, "") || "その他";
+	let n = t.split(/\s+/).filter(Boolean);
+	return n.length === 0 ? e : n.reduce((e, t) => e.flatMap((e) => f_(e, t)).filter((e) => e.length > 0), [e]).flat().map((e) => ({
+		...e,
+		isSearchText: !!e.searchText
+	}));
 }
 function m_(e, t) {
+	return t === "readingList" && e.hasBeenRead ? c_ : e.isBookmarklet ? "ブックマークレット" : (e.url.match(/^(?:view-source:|blob:)?[^:/?#]+:\/\/([^/?#]*)/)?.[1])?.replace(/^www\./, "").replace(/:\d+$/, "") || "その他";
+}
+function h_(e, t) {
 	let n = /* @__PURE__ */ new Map();
 	for (let r of e) {
-		let e = p_(r, t), i = n.get(e);
+		let e = m_(r, t), i = n.get(e);
 		i ? i.tabs.push(r) : n.set(e, {
 			name: e,
 			favIconUrl: r.favIconUrl,
@@ -2888,7 +2895,7 @@ function m_(e, t) {
 	let r = (e) => t === "readingList" && e.name === c_;
 	return [...n.values()].sort((e, t) => Number(r(e)) - Number(r(t)));
 }
-function h_(e) {
+function g_(e) {
 	return e.slice(11).replace(/(?:%[0-9a-f]{2})+/gi, (e) => {
 		try {
 			return decodeURIComponent(e);
@@ -2898,8 +2905,8 @@ function h_(e) {
 	});
 }
 // src/lib/modules/TabSwitcher.svelte
-var g_ = /* @__PURE__ */ _f("<div><div class=\"bg-whitesmoke border-bottom w-full py8 px6 fs12 flex-fixed\"> </div> <!></div>"), __ = /* @__PURE__ */ _f("<form class=\"f flex-column s-full\"><input class=\"input w-full fs12 flex-fixed letter-spacing-1\" type=\"search\"/> <div tabindex=\"-1\" class=\"outline-none f w-full overflow-hidden\"><div class=\"flex-fixed w200 h-full f flex-column border-right\"><div class=\"bg-lightgray w-full p6 fs12 text-center flex-fixed\">Shift + ↓↑</div> <div class=\"s-full overflow-scroll\"></div></div> <div class=\"s-full f flex-column\"><div class=\"bg-lightgray w-full p6 fs12 text-center flex-fixed\"> </div> <div class=\"overflow-scroll s-full\"></div></div></div></form>");
-function e1(t, a) {
+var __ = /* @__PURE__ */ _f("<div><div class=\"bg-whitesmoke border-bottom w-full py8 px6 fs12 flex-fixed\"> </div> <!></div>"), e1 = /* @__PURE__ */ _f("<form class=\"f flex-column s-full\"><input class=\"input w-full fs12 flex-fixed letter-spacing-1\" type=\"search\"/> <div tabindex=\"-1\" class=\"outline-none f w-full overflow-hidden\"><div class=\"flex-fixed w200 h-full f flex-column border-right\"><div class=\"bg-lightgray w-full p6 fs12 text-center flex-fixed\">Shift + ↓↑</div> <div class=\"s-full overflow-scroll\"></div></div> <div class=\"s-full f flex-column\"><div class=\"bg-lightgray w-full p6 fs12 text-center flex-fixed\"> </div> <div class=\"overflow-scroll s-full\"></div></div></div></form>");
+function t1(t, a) {
 	_t(a, !0);
 	let o = {
 		normal: "タブ",
@@ -2929,14 +2936,8 @@ function e1(t, a) {
 		}
 	}
 	async function w() {
-		let e = ++b, t = l_(Q(l)), n = function(e, t) {
-			let n = t.split(/\s+/).filter(Boolean);
-			return n.length === 0 ? e : n.reduce((e, t) => e.flatMap((e) => f_(e, t)), [e]).flat().map((e) => ({
-				...e,
-				isSearchText: !!e.searchText
-			}));
-		}(await C(t.searchType), t.text);
-		e === b && (hi(u, t.searchType, !0), hi(d, m_(n, t.searchType)), hi(f, 0), _ = !1, Q(c) && (Q(c).scrollTop = 0), v && (v = !1, te()));
+		let e = ++b, t = l_(Q(l)), n = p_(await C(t.searchType), t.text);
+		e === b && (hi(u, t.searchType, !0), hi(d, h_(n, t.searchType)), hi(f, 0), _ = !1, Q(c) && (Q(c).scrollTop = 0), v && (v = !1, te()));
 	}
 	let ee = n(w, 64);
 	function te() {
@@ -2961,7 +2962,7 @@ function e1(t, a) {
 		if (!chrome.userScripts) return alert("拡張機能の設定画面から「ユーザー スクリプトを許可する」を有効にしてください。"), !1;
 		try {
 			return await chrome.userScripts.execute({
-				js: [{ code: h_(t) }],
+				js: [{ code: g_(t) }],
 				world: "MAIN",
 				target: { tabId: n },
 				injectImmediately: !0
@@ -2994,7 +2995,7 @@ ${e}`), !1;
 	function oe(e, t) {
 		x = !1, t ? ie(Q(d)[Q(g) + e] ?? Q(d)[Q(g)]) : hi(f, Math.max(0, Math.min(Q(m).length - 1, Q(f) + e)), !0);
 	}
-	var se = __(), ce = V(se);
+	var se = e1(), ce = V(se);
 	ph(ce), og(ce, (e) => hi(s, e), () => Q(s));
 	var le = H(ce, 2), ue = V(le), de = H(V(ue), 2);
 	sm(de, 23, () => Q(d), (e) => e.name, (e, t, n) => {
@@ -3016,7 +3017,7 @@ ${e}`), !1;
 	}), A(de), A(ue);
 	var fe = H(ue, 2), pe = V(fe), me = pa(pe), he = H(pe, 2);
 	sm(he, 21, () => Q(d), (e) => e.name, (e, t) => {
-		var n = g_(), r = V(n), i = pa(r, !0);
+		var n = __(), r = V(n), i = pa(r, !0);
 		sm(H(r, 2), 17, () => Q(t).tabs, (e) => e.id, (e, t) => {
 			{
 				let n = /* @__PURE__ */ sn(() => p.has(Q(t).id) ? "opacity-50 pointer-none" : ""), r = /* @__PURE__ */ sn(() => Q(t).isSearchText ? Q(t).searchText : Q(t).title), i = /* @__PURE__ */ sn(() => Q(t) === Q(h)), a = /* @__PURE__ */ sn(() => Q(u) === "readingList");
@@ -3038,6 +3039,7 @@ ${e}`), !1;
 						return Q(i);
 					},
 					onmouseenter: () => S = Q(t),
+					onmouseleave: () => S = null,
 					get hasBeenRead() {
 						return Q(t).hasBeenRead;
 					},
@@ -3053,8 +3055,7 @@ ${e}`), !1;
 	}), sf("keydown", se, function(e) {
 		if (!e.isComposing) {
 			if (e.ctrlKey) {
-				if (e.key !== "d" && e.key !== "x") return;
-				e.preventDefault();
+				if (e.key !== "d" && e.key !== "x" || (e.preventDefault(), _)) return;
 				let t = function() {
 					let e = x ? S?.id : void 0;
 					return Q(m).find((t) => t.id === e) ?? Q(h);
@@ -3065,7 +3066,7 @@ ${e}`), !1;
 		}
 	}), sf("mousemove", se, () => x = !0), sf("input", ce, function() {
 		b++, _ = !0, v = !1, x = !1, ee();
-	}), ng(ce, () => Q(l), (e) => hi(l, e)), of("mouseleave", he, () => S = null), np(t, se), en();
+	}), ng(ce, () => Q(l), (e) => hi(l, e)), np(t, se), en();
 }
 cf([
 	"keydown",
@@ -3073,19 +3074,19 @@ cf([
 	"input"
 ]);
 // src/lib/Main.svelte
-var t1 = /* @__PURE__ */ _f("<main class=\"svelte-18mg5l2\"><div class=\"f flex-column s-full\"><div class=\"f flex-column h0 flex-auto w-full\"><!></div> <button type=\"button\" class=\"button primary flex-fixed\">タブソート</button></div></main>");
-function n1(t, n) {
+var n1 = /* @__PURE__ */ _f("<main class=\"svelte-18mg5l2\"><div class=\"f flex-column s-full\"><div class=\"f flex-column h0 flex-auto w-full\"><!></div> <button type=\"button\" class=\"button primary flex-fixed\">タブソート</button></div></main>");
+function r1(t, n) {
 	_t(n, !0);
-	var r = t1();
+	var r = n1();
 	of("keydown", sa, (e) => {
 		(e.metaKey || e.ctrlKey) && e.key === "p" && (e.preventDefault(), close());
 	});
 	var i = V(r), a = V(i);
-	e1(V(a), {}), A(a);
+	t1(V(a), {}), A(a);
 	var o = H(a, 2);
 	A(i), A(r), sf("click", o, async function() {
 		await e.sort(), close();
 	}), np(t, r), en();
 }
 cf(["click"]);
-export { n1 as Main, op as mount };
+export { r1 as Main, op as mount };
