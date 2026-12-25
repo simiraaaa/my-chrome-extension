@@ -13,10 +13,12 @@
 </script>
 
 <script lang="ts">
+  import { scrollIntoNearest } from '../script/util.ts';
+
   let {
     class: className,
     selected = false,
-    favIconUrl = '',
+    favIconUrl,
     title = '',
     url,
     hasBeenRead = false,
@@ -24,19 +26,6 @@
     onToggleRead,
     ...attrs
   }: TabProps = $props();
-
-  let root = $state<HTMLButtonElement>();
-  let _lastSelected = false;
-
-  $effect(() => {
-    if (!_lastSelected && selected) {
-      root?.scrollIntoView({
-        block: 'nearest',
-        inline: 'nearest'
-      });
-    }
-    _lastSelected = selected;
-  });
 </script>
 
 <button
@@ -44,11 +33,11 @@
     ? 'bg-link text-white'
     : 'hover-bg-primary hover-text-white'}"
   type="button"
-  bind:this={root}
+  {@attach selected && scrollIntoNearest}
   {...attrs}
 >
   <div class="mr4 flex-fixed s24 f fh bg-white rounded-4">
-    <img class="object-fit-cover s20" src={favIconUrl} alt="" />
+    <img class="object-fit-cover s20" src={favIconUrl || undefined} alt="" />
   </div>
   <div class="f-1 overflow-hidden">
     <div class="line-clamp-1 word-break-all white-space-pre-wrap w-full fs12 lh12">
@@ -69,19 +58,41 @@
       role="button"
       tabindex="0"
       title={hasBeenRead ? '既読' : '未読'}
-      onclick={(e) => { e.stopPropagation(); onToggleRead?.(); }}
+      onclick={(e) => {
+        e.stopPropagation();
+        onToggleRead?.();
+      }}
     >
       {#if hasBeenRead}
         <!-- 既読: grey fill + white check -->
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10" fill="#999" stroke="#999" stroke-width="2"/>
-          <polyline points="7 12.5 10.5 16 17 9" fill="none" stroke="white" stroke-width="2.2"/>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="10" fill="#999" stroke="#999" stroke-width="2" />
+          <polyline points="7 12.5 10.5 16 17 9" fill="none" stroke="white" stroke-width="2.2" />
         </svg>
       {:else}
         <!-- 未読: outline circle + outline check -->
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
-          <polyline points="7 12.5 10.5 16 17 9" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" />
+          <polyline
+            points="7 12.5 10.5 16 17 9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+          />
         </svg>
       {/if}
     </div>

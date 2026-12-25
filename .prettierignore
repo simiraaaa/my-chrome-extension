@@ -7,3 +7,6 @@ bun.lockb
 
 # Miscellaneous
 /static/
+/dist/
+/docs/
+/src/lib/style/meltline.css

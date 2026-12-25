@@ -1,12 +1,12 @@
 <script lang="ts">
   import './style/meltline.css';
   import './style/main.less';
-  import { util, tabUtil } from './script/util.js';
+  import { tabUtil } from './script/util.ts';
   import TabSwitcher from './modules/TabSwitcher.svelte';
 
   async function sortTabs() {
     await tabUtil.sort();
-    util.close();
+    close();
   }
 </script>
 

@@ -1,141 +1,48 @@
 export type SwitcherItem = {
   id: string | number;
-  __index?: number;
-  searchText?: string;
   title: string;
   url: string;
   favIconUrl?: string;
-  isBookmarklet?: boolean;
+  /** 題名の代わりに検索できる文字 (タブと同じ URL のブックマークのパス) */
+  searchText?: string;
+  /** 題名の代わりに searchText を表示する */
   isSearchText?: boolean;
+  isBookmarklet?: boolean;
+  /** ブックマークレットの元の URL (`javascript:...`) */
   script?: string;
+  /** ブックマークの `フォルダ名/タイトル` */
   path?: string;
-  // parent?: SwitcherItem;
-  type?: 'bookmark' | 'folder' | 'readingList';
+  type?: 'bookmark' | 'readingList';
   hasBeenRead?: boolean;
-  children?: SwitcherItem[];
-  bookmarkTreeNode?: chrome.bookmarks.BookmarkTreeNode;
   tab?: chrome.tabs.Tab;
 };
 
-export type TabHistory = {
-  tabId: number;
-};
-
-export const util = {
-  close() {
-    // 処理を少し待ってから閉じる
-    setTimeout(() => {
-      close();
-    }, 500);
-  },
-  reg: {
-    createSearch(str: string, option: string) {
-      var escapeTarget = /[-\/\\^$*+?.()|[\]{}]/;
-      var res = '';
-      for (let i = 0; i < str.length; i++) {
-        let s = str[i];
-        if (escapeTarget.test(s)) {
-          res += `\\${s}`;
-        }
-        else {
-          res += s;
-        }
-        if (i < str.length - 1) {
-          // res += '(?=';
-          let next = str[i + 1];
-          if (escapeTarget.test(next)) {
-            next = `\\${next}`;
-          }
-          res += `[^${next}]*`;
-          // res += ')\\' + (i + 1)
-        }
-      }
-      return new RegExp(res, option);
-    },
-  },
-};
-
-export const windowUtil = {
-  getAll() {
-    return chrome.windows.getAll();
-  },
-
-  getCurrent() {
-    return chrome.windows.getCurrent();
-  },
-
-  activate(windowId: number) {
-    return chrome.windows.update(windowId, { focused: true });
-  },
-};
+const TAB_GROUP_ID_NONE = -1;
+const MAX_READ_ENTRIES = 30;
 
 export const bookmarkUtil = {
+  /** フォルダの階層をなくし、パス付きの一覧にする。パスに「ブックマーク バー」などの最上位は含めない */
   async getAll(): Promise<SwitcherItem[]> {
-    const tree = await chrome.bookmarks.getTree();
-
-    var items: SwitcherItem[] = [];
-    var f = (item: SwitcherItem, isRoot: boolean) => {
-      if (item.bookmarkTreeNode?.children) {
-        var nextIsRoot = item.title === '';
-        /*
-        children: (10) [{…}, {…}, {…}, {…}, {…}, {…}, {…}, {…}, {…}, {…}]
-        dateAdded: 1554019638389
-        dateGroupModified: 1565251428906
-        id: "1"
-        index: 0
-        parentId: "0"
-        title: "ブックマーク バー"
-        */
-        item.bookmarkTreeNode.children.forEach(child => {
-          let childItem: SwitcherItem = {
-            id: child.id,
-            title: child.title || '',
-            url: child.url || '',
-            bookmarkTreeNode: child
-          };
-          // child.parent = item;
-          let path = '';
-          if (!isRoot) {
-            path = item.path || '';
-            path += '/' + child.title.replace(/\//g, '');
-          }
-          else {
-            path = child.title.replace(/\//g, '');
-          }
-          childItem.path = path.replace(/^\//g, '');
-          f(childItem, nextIsRoot);
-        });
+    const items: SwitcherItem[] = [];
+    const walk = (node: chrome.bookmarks.BookmarkTreeNode, parentPath: string, depth: number) => {
+      const name = node.title.replaceAll('/', '');
+      const path = parentPath && depth > 2 ? `${parentPath}/${name}` : name;
+      if (node.children) {
+        node.children.forEach((child) => walk(child, path, depth + 1));
+        return;
       }
-      else {
-        /*
-        dateAdded: 1513510236914
-        id: "188"
-        index: 0
-        parentId: "5"
-        title: "QR",
-        url: "",
-        */
 
-        item.type = 'bookmark';
-        if (/^javascript\:/.test(item.url)) {
-          item.isBookmarklet = true;
-          item.script = item.url;
-          item.url = 'bookmarklet';
-        }
-        else {
-          item.favIconUrl = faviconURL(item.url);
-        }
-        items.push(item);
-      }
+      const url = node.url || '';
+      const item: SwitcherItem = { id: node.id, title: node.title, url, path, type: 'bookmark' };
+      items.push(
+        url.startsWith('javascript:')
+          ? { ...item, url: 'bookmarklet', script: url, isBookmarklet: true }
+          : { ...item, favIconUrl: faviconURL(url) }
+      );
     };
-    // 並列の階層構造にする / は空白に置換
-    // フォルダ名/タイトル
-    tree.forEach(t => f({
-      id: t.id,
-      title: t.title,
-      url: t.url || '',
-      bookmarkTreeNode: t
-    }, true));
+
+    const tree = await chrome.bookmarks.getTree();
+    tree.forEach((root) => walk(root, '', 0));
     return items;
   }
 };
@@ -145,173 +52,96 @@ export const tabUtil = {
     return chrome.tabs.get(tabId);
   },
 
-  getAll(windowId: number | undefined) {
-    return chrome.tabs.query({ windowId });
-  },
-
-  async getCurrent() {
-    const tabs = await chrome.tabs.query({
+  async getCurrent(): Promise<chrome.tabs.Tab | undefined> {
+    const [tab] = await chrome.tabs.query({
       windowId: chrome.windows.WINDOW_ID_CURRENT,
-      active: true,
+      active: true
     });
-    return tabs[0];
+    return tab;
   },
 
   // TODO: サブドメインで分割、優先順位を考慮する (オプションページで設定)
-  async sort(desc = false) {
-    var n = desc ? 1 : -1;
-    return await new Promise(async r => {
-      var tabs: chrome.tabs.Tab[] = [];
-      for (const w of await windowUtil.getAll()) {
-        var _tabs = await tabUtil.getAll(w.id);
-        _tabs = await new Promise(
-          r => chrome.tabs.move(
-            _tabs
-              .sort((a, b) => (a.url || '') < (b.url || '') ? n : -n)
-              .map(e => e.id || 0),
-            { index: -1 },
-            (tabs: chrome.tabs.Tab[]) => r(tabs)
-          )
-        );
-        tabs = tabs.concat(_tabs);
-      }
-      r(tabs);
-    });
+  /** ウィンドウごとに URL 順で並べる。タブグループは、移動するとグループから外れるので動かさない */
+  async sort() {
+    const windows = await chrome.windows.getAll({ windowTypes: ['normal'], populate: true });
+    await Promise.all(
+      windows.map(async ({ tabs = [] }) => {
+        const tabIds = tabs
+          .filter((tab) => tab.groupId === TAB_GROUP_ID_NONE)
+          .sort(compareTabs)
+          .flatMap((tab) => tab.id ?? []);
+        if (tabIds.length > 0) await chrome.tabs.move(tabIds, { index: -1 });
+      })
+    );
   },
 
   async getAllByAllWindow() {
-    const windows = await windowUtil.getAll();
-    const tabsList = await Promise.all(windows.map(w => tabUtil.getAll(w.id)));
-    return tabsList.flat();
+    const windows = await chrome.windows.getAll({ populate: true });
+    return windows.flatMap(({ tabs = [] }) => tabs);
   },
 
   async activate(tab: chrome.tabs.Tab) {
-    const currentWindow = await windowUtil.getCurrent();
+    if (tab.id === undefined) return;
+
+    // 先にウィンドウを移すと、popup が閉じて残りの処理が止まり、履歴にも移動先の元のタブが残る
+    await chrome.tabs.update(tab.id, { active: true });
+    const currentWindow = await chrome.windows.getCurrent();
     if (currentWindow.id !== tab.windowId) {
-      await windowUtil.activate(tab.windowId);
+      await chrome.windows.update(tab.windowId, { focused: true });
     }
-    return chrome.tabs.update(tab.id, { active: true });
   },
+
+  /** すでに開いているタブがあれば切り替え、無ければ今のタブの隣に開く */
+  async openUrl(url: string) {
+    const trimSlash = (url = '') => url.replace(/\/$/, '');
+    const tabs = await tabUtil.getAllByAllWindow();
+    const opened = tabs.find((tab) => trimSlash(tab.url) === trimSlash(url));
+    if (opened) {
+      await tabUtil.activate(opened);
+    } else if (/^https?:/.test(url)) {
+      // chrome.tabs.create と違い、開いたタブを閉じると元のタブへ戻り、タブグループも引き継ぐ
+      open(url);
+    } else {
+      // chrome:// や file:// は window.open では開けない
+      const current = await tabUtil.getCurrent();
+      await chrome.tabs.create({ url, index: current && current.index + 1 });
+    }
+  }
 };
 
-const storage = {
-  get(key: string) {
-    return new Promise(r => chrome.storage.local.get(key, res => r(typeof key === 'string' ? res[key] : res)));
-  },
-  set(obj: Record<string, any>) {
-    return chrome.storage.local.set(obj);
-  },
-};
-
-// 配列でタブの履歴を管理する length - _historyIndex でアクセス
-export const tabHistory = {
-  STORAGE_KEY: 'util_tabHistory',
-  LOCK_STORAGE_KEY: 'util_tabHistory_lock',
-  _history: [] as number[],
-  _historyIndex: 0,
-  async load() {
-    var obj = await storage.get(this.STORAGE_KEY);
-    Object.assign(this, obj);
-    return;
-  },
-  save() {
-    return storage.set({
-      [this.STORAGE_KEY]: {
-        _history: this._history,
-        _historyIndex: this._historyIndex,
-      },
-    });
-  },
-  // 履歴内に同じタブがある場合はそのタブを消してから push
-  push(info: TabHistory) {
-    // 戻っている場合は戻っている分の履歴は消す
-    if (this._historyIndex !== 0) {
-      this._history = this._history.slice(0, this._history.length - this._historyIndex);
-    }
-    var index = this._history.findIndex(item => item === info.tabId);
-    if (index !== -1) {
-      var id = this._history.splice(index, 1);
-    }
-    this._history.push(info.tabId);
-    this._historyIndex = 0;
-  },
-  // 現在のタブを取得
-  get current() {
-    return this._history[this._history.length - this._historyIndex - 1];
-  },
-  // カウンターを進めて取得
-  back() {
-    this._historyIndex = Math.min(this._history.length - 1, this._historyIndex + 1);
-    return this.current;
-  },
-  // カウンターを戻して取得
-  forward() {
-    this._historyIndex = Math.max(0, this._historyIndex - 1);
-    return this.current;
-  },
-
-  lock() {
-    return storage.set({ [this.LOCK_STORAGE_KEY]: true });
-  },
-
-  unlock() {
-    return storage.set({ [this.LOCK_STORAGE_KEY]: false });
-  },
-
-  isLocked() {
-    return storage.get(this.LOCK_STORAGE_KEY);
-  },
-
-  isFirst() {
-    return this._historyIndex >= this._history.length - 1;
-  },
-
-  isLast() {
-    return this._historyIndex <= 0;
-  },
-};
-
-/**
- * 
- * @param func 
- * @param ms 
- */
-export function debounce(
-  func: (...args: any) => any,
-  ms: number
-): ((...args: any) => any) & { cancel: () => void } {
-  let id: NodeJS.Timeout;
-  return Object.assign((...args: any[]) => {
-    clearTimeout(id);
-    id = setTimeout(() => func(...args), ms);
-  }, {
-    cancel: () => clearTimeout(id),
-  });
+/** ピン留めしたタブを先にする。混ぜて移動すると、ピン留めしていないタブの順番が崩れる */
+function compareTabs(a: chrome.tabs.Tab, b: chrome.tabs.Tab): number {
+  if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+  const [aUrl, bUrl] = [a.url || '', b.url || ''];
+  return aUrl < bUrl ? -1 : Number(aUrl > bUrl);
 }
 
 export const readingListUtil = {
+  /** 未読は全件、既読は最大 30 件を、それぞれ新しい順で返す */
   async getAll(): Promise<SwitcherItem[]> {
     const entries = await chrome.readingList.query({});
+    entries.sort((a, b) => b.creationTime - a.creationTime);
 
-    const toItem = (entry: chrome.readingList.ReadingListEntry): SwitcherItem => ({
-      id: entry.url,
-      title: entry.title,
-      url: entry.url,
-      favIconUrl: faviconURL(entry.url),
+    const unread = entries.filter((entry) => !entry.hasBeenRead);
+    const read = entries.filter((entry) => entry.hasBeenRead).slice(0, MAX_READ_ENTRIES);
+    return [...unread, ...read].map(({ title, url, hasBeenRead }) => ({
+      id: url,
+      title,
+      url,
+      favIconUrl: faviconURL(url),
       type: 'readingList',
-      hasBeenRead: entry.hasBeenRead,
-    });
+      hasBeenRead
+    }));
+  },
 
-    // 未読: 全件（新しい順）、既読: 最大30件（新しい順）
-    const unread = entries
-      .filter((e) => !e.hasBeenRead)
-      .sort((a, b) => b.creationTime - a.creationTime);
-    const read = entries
-      .filter((e) => e.hasBeenRead)
-      .sort((a, b) => b.creationTime - a.creationTime)
-      .slice(0, 30);
-
-    return [...unread, ...read].map(toItem);
+  /** 追加する。すでに既読で入っていれば未読に戻す */
+  async addAsUnread(title: string, url: string) {
+    const [entry] = await chrome.readingList.query({ url });
+    if (!entry) {
+      await chrome.readingList.addEntry({ title, url, hasBeenRead: false });
+    } else if (entry.hasBeenRead) {
+      await chrome.readingList.updateEntry({ url, hasBeenRead: false });
+    }
   },
 
   remove(url: string) {
@@ -320,12 +150,24 @@ export const readingListUtil = {
 
   toggleRead(url: string, hasBeenRead: boolean) {
     return chrome.readingList.updateEntry({ url, hasBeenRead });
-  },
+  }
 };
 
-export function faviconURL(u: string): string {
-  const url = new URL(chrome.runtime.getURL("/_favicon/"));
-  url.searchParams.set("pageUrl", u);
-  url.searchParams.set("size", "32");
+export function faviconURL(pageUrl: string): string {
+  const url = new URL(chrome.runtime.getURL('/_favicon/'));
+  url.searchParams.set('pageUrl', pageUrl);
+  url.searchParams.set('size', '32');
   return url.toString();
+}
+
+export function debounce(func: () => void, ms: number): () => void {
+  let id: ReturnType<typeof setTimeout>;
+  return () => {
+    clearTimeout(id);
+    id = setTimeout(func, ms);
+  };
+}
+
+export function scrollIntoNearest(element: Element) {
+  element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
