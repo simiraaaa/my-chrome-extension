@@ -12,7 +12,7 @@ const svelteOptions = {
 
 export default defineConfig(({ command }) => {
   const isTest = Boolean(process.env.VITEST);
-  // 拡張機能の配布物は SvelteKit のアプリではなく 1 本の ES モジュールなので、build では svelte() だけを使う
+  // 拡張機能の配布物は SvelteKit のアプリではなく、popup と service worker が読み込む ES モジュールなので、build では svelte() だけを使う
   const isLibrary = command === 'build' || isTest;
 
   return {

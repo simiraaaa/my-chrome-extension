@@ -69,7 +69,7 @@ function recordTab(windowId: number, tabId?: number): Promise<void> {
   });
 }
 
-/** 履歴が空の状態から始まるときに、最初に戻る先として今のタブを記録する */
+/** ブラウザの起動時と拡張機能の読み込み時は履歴が空なので、最初に戻る先として今のタブを記録する */
 async function recordCurrentTab(): Promise<void> {
   const current = await tabUtil.getCurrent();
   if (current) await recordTab(current.windowId, current.id);

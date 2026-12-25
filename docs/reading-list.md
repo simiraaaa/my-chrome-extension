@@ -1,5 +1,8 @@
 # リーディングリスト管理機能 実装方針
 
+> 機能を追加したときの設計メモ。
+> 今は、ショートカットの処理は `event.js` ではなく `src/lib/background.ts` にあり、`scripting` 権限は使っていない。
+
 ## 概要
 
 Chrome の `chrome.readingList` API を利用して、ショートカットキーによるリーディングリストへの追加・TabSwitcher での検索・削除を実現する。

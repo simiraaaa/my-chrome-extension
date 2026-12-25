@@ -142,6 +142,28 @@ describe('検索と Enter', () => {
     expect(screen.getByText('https://beta.test/')).toBeTruthy();
   });
 
+  it('入力したあとに終わった古い検索では、Enter を押しても開かない', async () => {
+    await open();
+    tabQueryDelay = [200];
+    await type('alpha');
+    await settle(230);
+    await type('beta');
+    await settle(40);
+    await submit();
+    await settle();
+    expect(updateTab.mock.calls).toEqual([[2, { active: true }]]);
+  });
+
+  it('矢印キーで選んだあとに入力すると、新しい結果の先頭を選ぶ', async () => {
+    await open();
+    await press('ArrowDown');
+    await type('test');
+    await settle();
+    await submit();
+    await settle();
+    expect(updateTab).toHaveBeenCalledWith(2, { active: true });
+  });
+
   it('同じ URL を開いたどのタブも、ブックマークの名前で見つかる', async () => {
     tabs[2].url = tabs[0].url;
     bookmarks = [{ id: '10', title: '経費', url: 'https://alpha.test/' }];
@@ -219,6 +241,38 @@ describe('Ctrl + D', () => {
     expect(removeTab.mock.calls).toEqual([[2]]);
   });
 
+  it('マウスがタブから見出しへ移ったあとは、選択中のタブを閉じる', async () => {
+    await open();
+    await hover(row('https://gamma.test/'));
+    await fireEvent.mouseLeave(row('https://gamma.test/'));
+    await fireEvent.mouseMove(screen.getAllByText('beta.test')[1]);
+    await ctrlD();
+    expect(removeTab.mock.calls).toEqual([[1]]);
+  });
+
+  it('検索が終わるまでは、前の結果のタブを閉じない', async () => {
+    await open();
+    await type('beta');
+    await ctrlD();
+    expect(removeTab).not.toHaveBeenCalled();
+
+    await settle();
+    await ctrlD();
+    expect(removeTab.mock.calls).toEqual([[2]]);
+  });
+
+  it('タブの無いブックマークには何もしない', async () => {
+    bookmarks = [{ id: '10', title: 'レシピ', url: 'https://recipe.test/' }];
+    await open();
+    await type(' レシピ');
+    await settle();
+    await ctrlD();
+    await submit();
+    await settle();
+    expect(removeTab).not.toHaveBeenCalled();
+    expect(window.open).toHaveBeenCalledWith('https://recipe.test/');
+  });
+
   it('閉じたタブへは Enter で切り替えない', async () => {
     await open();
     await ctrlD();
@@ -285,6 +339,17 @@ describe('ブックマークとリーディングリスト', () => {
     await settle(2000);
     expect(executeScript).toHaveBeenCalledTimes(1);
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('ユーザー スクリプトが許可されていなければ、閉じずに設定を案内する', async () => {
+    vi.stubGlobal('chrome', { ...chrome, userScripts: undefined });
+    bookmarks = [{ id: '10', title: '翻訳', url: 'javascript:void 0' }];
+    await open();
+    await type('>翻訳');
+    await submit();
+    await settle();
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining('ユーザー スクリプトを許可する'));
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('ブックマークレットを実行できなければ、閉じずに知らせる', async () => {

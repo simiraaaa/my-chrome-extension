@@ -224,6 +224,8 @@
     if (e.ctrlKey) {
       if (e.key !== 'd' && e.key !== 'x') return;
       e.preventDefault();
+      if (isSearching) return;
+
       const item = getTargetItem();
       if (!item) return;
       if (e.key === 'd') {
@@ -276,12 +278,7 @@
       <div class="bg-lightgray w-full p6 fs12 text-center flex-fixed">
         ↓↑ {LIST_LABELS[searchType]}
       </div>
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div
-        class="overflow-scroll s-full"
-        bind:this={scrollElement}
-        onmouseleave={() => (hoveredItem = null)}
-      >
+      <div class="overflow-scroll s-full" bind:this={scrollElement}>
         {#each domains as domain (domain.name)}
           <div>
             <div class="bg-whitesmoke border-bottom w-full py8 px6 fs12 flex-fixed">
@@ -296,6 +293,7 @@
                 onclick={() => openItem(item)}
                 selected={item === selectedItem}
                 onmouseenter={() => (hoveredItem = item)}
+                onmouseleave={() => (hoveredItem = null)}
                 hasBeenRead={item.hasBeenRead}
                 isReadingList={searchType === 'readingList'}
                 onToggleRead={() => toggleReadInPlace(item)}

@@ -83,7 +83,8 @@ export function searchItems(items: SwitcherItem[], text: string): SwitcherItem[]
 
   return words
     .reduce<SwitcherItem[][]>(
-      (groups, word) => groups.flatMap((group) => filterItems(group, word)),
+      (groups, word) =>
+        groups.flatMap((group) => filterItems(group, word)).filter((group) => group.length > 0),
       [items]
     )
     .flat()

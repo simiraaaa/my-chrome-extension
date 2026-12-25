@@ -79,6 +79,11 @@ describe('searchItems', () => {
     expect(found).toMatchObject({ url: 'https://a.com/', isSearchText: true });
   });
 
+  it('一致する項目が無くなったあとの語で、処理が倍々に増えない', () => {
+    const text = Array(24).fill('zz').join(' ');
+    expect(searchItems([item('https://a.test/', 'abc')], text)).toEqual([]);
+  });
+
   it('ブックマークレットは URL では一致しない', () => {
     const items = [item('bookmarklet', '翻訳', { isBookmarklet: true })];
     expect(searchItems(items, 'bookmark')).toEqual([]);
